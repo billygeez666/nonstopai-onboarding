@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import Nav from '../components/Nav.jsx'
 import Footer from '../components/Footer.jsx'
 import { Button } from '../components/Button.jsx'
@@ -64,6 +64,37 @@ const BOOKING_SOURCE_GROUPS = [
   },
 ]
 
+// FOOD OS (niche 'takeaway') asks where orders come from instead of the taxi
+// dispatch options above. Values are stored in projects.booking_method too.
+const FOOD_ORDER_SOURCES = [
+  { value: 'phone', label: 'Phone' },
+  { value: 'just_eat', label: 'Just Eat' },
+  { value: 'uber_eats', label: 'Uber Eats' },
+  { value: 'deliveroo', label: 'Deliveroo' },
+  { value: 'own_website_app', label: 'Own website/app' },
+  { value: 'walk_in', label: 'Walk-ins' },
+]
+const FOOD_NICHE = 'takeaway'
+
+function defaultBookingMethod(niche) {
+  return niche === FOOD_NICHE ? FOOD_ORDER_SOURCES[0].value : 'phone_office'
+}
+
+// Price recaps shown above the payment button. /api/start-onboarding always
+// charges the SETUP_PRICE_ID + SUBSCRIPTION_PRICE_ID pair, i.e. the AI
+// Receptionist Business package — so that is the default recap. A ?package=
+// (or ?plan=) URL param can name another homepage package; only the
+// checkout-backed one can be paid online.
+const CHECKOUT_PACKAGE = 'business'
+const PACKAGES = {
+  business: {
+    name: 'AI Receptionist Business package',
+    price: '£299 setup + £99/month including website and number',
+  },
+  starter: { name: 'Website Starter', price: '£99 one-off' },
+  growth: { name: 'Growth', price: '£199 setup + £50/month' },
+}
+
 // Dashboard is deliberately excluded — it does not exist yet.
 const BOOKING_DELIVERY = [
   { value: 'sms', label: 'By SMS' },
@@ -74,14 +105,15 @@ const BOOKING_DELIVERY = [
 // Sources that need a free-text follow-up to be useful to us.
 const NEEDS_DETAIL = ['dispatch_other', 'other']
 // Sources where knowing the current site helps us build the new one.
-const NEEDS_WEBSITE = ['website', 'app']
+const NEEDS_WEBSITE = ['website', 'app', 'own_website_app']
 
 const initialForm = {
   business_name: '',
   contact_name: '',
   contact_email: '',
   contact_phone: '',
-  niche: NICHES[0]?.value || 'taxi',
+  // Empty on plain /signup so the visitor must pick a business type.
+  niche: NICHES.length === 1 ? NICHES[0].value : '',
   city: '',
   business_address: '',
   business_description: '',
@@ -125,19 +157,41 @@ export default function Signup() {
     return v && v.status === 'live' ? v : null
   })()
 
-  const [form, setForm] = useState(() => ({
-    ...initialForm,
-    niche: lockedVertical ? lockedVertical.signupValue : initialForm.niche,
-  }))
+  const [searchParams] = useSearchParams()
+  const requestedPackage = (searchParams.get('package') || searchParams.get('plan') || '').toLowerCase()
+  const packageKey = PACKAGES[requestedPackage] ? requestedPackage : CHECKOUT_PACKAGE
+  const selectedPackage = PACKAGES[packageKey]
+  const packagePayableOnline = packageKey === CHECKOUT_PACKAGE
+
+  const [form, setForm] = useState(() => {
+    const niche = lockedVertical ? lockedVertical.signupValue : initialForm.niche
+    return { ...initialForm, niche, booking_method: defaultBookingMethod(niche) }
+  })
   const [otherBusinessType, setOtherBusinessType] = useState('')
   const [status, setStatus] = useState('idle') // idle | submitting | error | submitted
   const [error, setError] = useState('')
 
   const nicheLocked = !!lockedVertical || NICHES.length === 1
   const isOtherBusiness = form.niche === OTHER_BUSINESS_VALUE
+  const isFood = form.niche === FOOD_NICHE
+  // Website-only packages aren't wired to online checkout, so block payment
+  // rather than charge the AI Receptionist price for them.
+  const paymentBlocked = !isOtherBusiness && !lockedVertical && !packagePayableOnline
 
   function update(field, value) {
     setForm((f) => ({ ...f, [field]: value }))
+  }
+
+  // Switching business type swaps the booking/order source list, so reset
+  // the answer to that list's default.
+  function updateNiche(value) {
+    setForm((f) => ({
+      ...f,
+      niche: value,
+      booking_method: defaultBookingMethod(value),
+      booking_method_detail: '',
+      booking_method_website: '',
+    }))
   }
 
   // "Other Business" leads: captured via Netlify Forms (no code/API keys/DB
@@ -179,6 +233,7 @@ export default function Signup() {
 
   async function handleSubmit(e) {
     e.preventDefault()
+    if (paymentBlocked) return
     setStatus('submitting')
     setError('')
 
@@ -257,7 +312,7 @@ export default function Signup() {
                 id="business_name"
                 required
                 className={inputClass}
-                placeholder="e.g. Bolton Taxis Ltd"
+                placeholder={isFood ? 'e.g. Spice Garden Takeaway' : 'e.g. Bolton Taxis Ltd'}
                 value={form.business_name}
                 onChange={(e) => update('business_name', e.target.value)}
               />
@@ -328,11 +383,15 @@ export default function Signup() {
             <Field label="BUSINESS TYPE" htmlFor="niche">
               <select
                 id="niche"
+                required
                 className={inputClass}
                 value={form.niche}
-                onChange={(e) => update('niche', e.target.value)}
+                onChange={(e) => updateNiche(e.target.value)}
                 disabled={nicheLocked}
               >
+                <option value="" disabled>
+                  Select your business type
+                </option>
                 {NICHE_OPTIONS.map((n) => (
                   <option key={n.value} value={n.value}>
                     {n.label}
@@ -365,14 +424,22 @@ export default function Signup() {
             <Field
               label="WHAT SHOULD WE KNOW ABOUT YOUR BUSINESS?"
               htmlFor="business_description"
-              hint="Areas you cover, services, anything the receptionist should mention."
+              hint={
+                isFood
+                  ? 'Delivery areas, menu highlights, anything the order line should mention.'
+                  : 'Areas you cover, services, anything the receptionist should mention.'
+              }
             >
               <textarea
                 id="business_description"
                 required
                 rows={3}
                 className={`${inputClass} resize-none`}
-                placeholder="e.g. We cover Bolton and Bury, mostly local and airport runs..."
+                placeholder={
+                  isFood
+                    ? 'e.g. Family-run takeaway in Bolton — mostly phone orders and weekend delivery rushes...'
+                    : 'e.g. We cover Bolton and Bury, mostly local and airport runs...'
+                }
                 value={form.business_description}
                 onChange={(e) => update('business_description', e.target.value)}
               />
@@ -380,7 +447,7 @@ export default function Signup() {
 
             <div className="pt-2 border-t border-ink-line">
               <h2 className="font-display text-lg font-semibold mt-6 mb-1">
-                How you take bookings today
+                {isFood ? 'How you take orders today' : 'How you take bookings today'}
               </h2>
               <p className="text-paper-dim text-sm leading-relaxed mb-5">
                 This just helps us build the right system. We’ll confirm your go-live date once
@@ -389,7 +456,11 @@ export default function Signup() {
             </div>
 
             <Field
-              label="WHERE DO MOST OF YOUR BOOKINGS COME FROM TODAY?"
+              label={
+                isFood
+                  ? 'WHERE DO MOST OF YOUR ORDERS COME FROM TODAY?'
+                  : 'WHERE DO MOST OF YOUR BOOKINGS COME FROM TODAY?'
+              }
               htmlFor="booking_method"
             >
               <select
@@ -398,15 +469,21 @@ export default function Signup() {
                 value={form.booking_method}
                 onChange={(e) => update('booking_method', e.target.value)}
               >
-                {BOOKING_SOURCE_GROUPS.map((g) => (
-                  <optgroup key={g.group} label={g.group}>
-                    {g.options.map((o) => (
+                {isFood
+                  ? FOOD_ORDER_SOURCES.map((o) => (
                       <option key={o.value} value={o.value}>
                         {o.label}
                       </option>
+                    ))
+                  : BOOKING_SOURCE_GROUPS.map((g) => (
+                      <optgroup key={g.group} label={g.group}>
+                        {g.options.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
-                  </optgroup>
-                ))}
               </select>
             </Field>
 
@@ -435,7 +512,7 @@ export default function Signup() {
                 <input
                   id="booking_method_website"
                   className={inputClass}
-                  placeholder="e.g. boltontaxis.co.uk"
+                  placeholder={isFood ? 'e.g. spicegardentakeaway.co.uk' : 'e.g. boltontaxis.co.uk'}
                   value={form.booking_method_website}
                   onChange={(e) => update('booking_method_website', e.target.value)}
                 />
@@ -443,9 +520,13 @@ export default function Signup() {
             )}
 
             <Field
-              label="HOW SHOULD BOOKINGS REACH YOU?"
+              label={isFood ? 'HOW SHOULD ORDERS REACH YOU?' : 'HOW SHOULD BOOKINGS REACH YOU?'}
               htmlFor="booking_delivery"
-              hint="Bookings arrive from day one. You can change this any time."
+              hint={
+                isFood
+                  ? 'Orders arrive from day one. You can change this any time.'
+                  : 'Bookings arrive from day one. You can change this any time.'
+              }
             >
               <select
                 id="booking_delivery"
@@ -501,10 +582,9 @@ export default function Signup() {
                 We're not asking for any logins or API keys.
               </p>
               <p className="text-sm text-paper-dim leading-relaxed">
-                Everything above is background so we can build your system properly. If
-                connecting your dispatch system ever turns out to be worth doing, we'll
-                walk you through it separately — and only ever with credentials you're
-                permitted to share. It never holds up your go-live.
+                {isFood
+                  ? "Everything above is background so we can build your system properly. If connecting your ordering platforms ever turns out to be worth doing, we'll walk you through it separately — and only ever with credentials you're permitted to share. It never holds up your go-live."
+                  : "Everything above is background so we can build your system properly. If connecting your dispatch system ever turns out to be worth doing, we'll walk you through it separately — and only ever with credentials you're permitted to share. It never holds up your go-live."}
               </p>
             </div>
 
@@ -559,7 +639,11 @@ export default function Signup() {
                 onChange={(e) => update('booking_required', e.target.checked)}
               />
               <label htmlFor="booking_required" className="text-sm text-paper-dim leading-relaxed">
-                <span className="text-paper font-medium">Confirm every booking before it's passed on</span>
+                <span className="text-paper font-medium">
+                  {isFood
+                    ? "Confirm every order before it's passed on"
+                    : "Confirm every booking before it's passed on"}
+                </span>
                 <br />
                 Recommended for most businesses — the receptionist reads the details back to
                 the customer before sending them to your team.
@@ -572,7 +656,33 @@ export default function Signup() {
               </div>
             )}
 
-            <Button type="submit" className="w-full" disabled={status === 'submitting'}>
+            {!isOtherBusiness && (lockedVertical ? isFood : true) && (
+              <div className="rounded-xl border border-signal/30 bg-ink-surface px-4 py-4">
+                <p className="font-mono text-[11px] tracking-widest text-paper-faint mb-1.5">
+                  PRICE RECAP
+                </p>
+                <p className="text-sm text-paper font-medium">
+                  {lockedVertical
+                    ? 'FOOD OS: £299 setup + £99/month.'
+                    : `${selectedPackage.name}: ${selectedPackage.price}.`}
+                </p>
+                {paymentBlocked && (
+                  <p className="text-sm text-paper-dim leading-relaxed mt-1.5">
+                    The {selectedPackage.name} package isn't paid online yet.{' '}
+                    <a href="/?service=website#enquiry" className="text-signal underline">
+                      Send us an enquiry
+                    </a>{' '}
+                    and we'll set it up with you — no payment up front.
+                  </p>
+                )}
+              </div>
+            )}
+
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={status === 'submitting' || paymentBlocked}
+            >
               {status === 'submitting'
                 ? 'Setting up…'
                 : isOtherBusiness

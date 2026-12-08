@@ -146,7 +146,7 @@ export default function VerticalLanding({ config }) {
                   href={`tel:${config.demoPhone}`}
                   className="text-signal hover:text-signal-dim transition-colors font-medium"
                 >
-                  {config.demoPhone}
+                  {config.demoPhoneDisplay || config.demoPhone}
                 </a>
               </div>
 

@@ -15,9 +15,26 @@ const PACKAGES = {
 }
 export const PRESELECT_EVENT = 'nsai:preselect'
 
+// Lets other pages deep-link into the form, e.g. /?service=website#enquiry
+// from the /electricians and /hotels free mockup CTAs.
+const SERVICE_PARAMS = {
+  website: 'Website Machine',
+  receptionist: 'AI Receptionist',
+  'video-ads': 'Product Video Ads',
+  automation: 'Business Automation',
+}
+function serviceFromUrl() {
+  if (typeof window === 'undefined') return 'Not sure'
+  const key = new URLSearchParams(window.location.search).get('service')
+  return SERVICE_PARAMS[key] || 'Not sure'
+}
+
 export default function ServiceEnquiryForm() {
-  const [service, setService] = useState('Not sure')
-  const [pkg, setPkg] = useState('Not sure yet')
+  const [service, setService] = useState(serviceFromUrl)
+  const [pkg, setPkg] = useState(() => {
+    const s = serviceFromUrl()
+    return PACKAGES[s][PACKAGES[s].length - 1]
+  })
   const [status, setStatus] = useState('idle')
   const [error, setError] = useState('')
   const formRef = useRef(null)

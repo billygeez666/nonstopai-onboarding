@@ -8,6 +8,9 @@ import Success from './pages/Success.jsx'
 import Cancel from './pages/Cancel.jsx'
 import Welcome from './pages/Welcome.jsx'
 import NotFound from './pages/NotFound.jsx'
+import TradeWebsiteLanding from './components/TradeWebsiteLanding.jsx'
+import electricians from './config/trades/electricians.js'
+import hotels from './config/trades/hotels.js'
 import ConsentBanner from './components/ConsentBanner.jsx'
 import { VERTICALS } from './config/verticals/index.js'
 
@@ -31,6 +34,10 @@ export default function App() {
       {VERTICALS.map((v) => (
         <Route key={v.slug} path={`/${v.slug}`} element={<VerticalLanding config={v} />} />
       ))}
+
+      {/* £99 one-off website landing pages */}
+      <Route path="/electricians" element={<TradeWebsiteLanding config={electricians} />} />
+      <Route path="/hotels" element={<TradeWebsiteLanding config={hotels} />} />
 
       <Route path="/signup" element={<Signup />} />
       <Route path="/signup/:vertical" element={<Signup />} />
