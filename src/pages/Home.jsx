@@ -475,6 +475,8 @@ export default function Home() {
               <span className="h">Industries</span>
               <Link to="/taxi">Taxi OS</Link>
               <Link to="/food">FOOD OS</Link>
+              <Link to="/electricians">Electricians</Link>
+              <Link to="/hotels">Hotels &amp; guest houses</Link>
             </div>
             <div className="fcol">
               <span className="h">Get in touch</span>

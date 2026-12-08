@@ -3,9 +3,9 @@
 // URL slug is /food but `signupValue` is 'takeaway' — it MUST match the
 // `niche` column in Supabase `pathway_templates` exactly.
 //
-// Demo number +441992932782 is the PERMANENT FOOD OS demo (King Kebab
-// pathway 3e3c1370-f4b1-4830-bbaa-deada455ece3). It is a demo-purpose
-// number, NOT part of the customer provisioning pool. See docs/NUMBERS.md.
+// The /food demo panel points at the main NONSTOP AI line (07360 266496):
+// the AI receptionist answers, callers hear the demo and can sign up on the
+// same call. demoPhone is the tel: value; demoPhoneDisplay is the visible text.
 //
 // status flips to 'live' only when pathway_templates.takeaway.is_active
 // is true (gated on the live call test).
@@ -26,13 +26,14 @@ export default {
   heroTicker: 'SETUP DONE FOR YOU · KEEP YOUR EXISTING NUMBER · LIVE FAST',
   ctaLabel: 'Get my FOOD OS',
 
-  demoPhone: '+441992932782',
+  demoPhone: '+447360266496',
+  demoPhoneDisplay: '07360 266496',
   demo: {
-    badge: 'LIVE TAKEAWAY DEMO',
-    title: 'Call King Kebab and hear the AI take your order.',
-    body: 'This is the live AI takeaway order line, running as a demo kebab shop. Test it like a hungry customer: ask about the menu, place an order for collection or delivery, and hear how it captures every detail.',
-    buttonLabel: 'Call live takeaway demo',
-    ticker: 'REAL PHONE DEMO · ORDER CAPTURE · 24/7 AI ORDER LINE',
+    badge: 'LIVE AI RECEPTIONIST DEMO',
+    title: 'Call the NONSTOP AI line and hear the AI receptionist answer.',
+    body: 'Ring our main line and the AI receptionist picks up. Hear how it handles a call from start to finish — and if you like what you hear, you can sign up for FOOD OS on the same call.',
+    buttonLabel: 'Call the live demo',
+    ticker: 'REAL PHONE DEMO · HEAR IT ANSWER · SIGN UP ON THE SAME CALL',
   },
 
   benefits: [
@@ -133,7 +134,7 @@ export default {
         label: 'AI ORDER LINE',
         dotClass: 'bg-signal',
         line1: 'Answered in 1 ring',
-        line2: '“Thank you for calling King Kebab!”',
+        line2: '“Thank you for calling — what can I get you?”',
         footLabel: 'STATUS',
         footValue: 'Taking order…',
         footClass: 'text-paper-dim',
