@@ -316,6 +316,10 @@
 .nsh .ferr{margin:14px 0 0;padding:10px 14px;border-radius:10px;background:rgba(229,90,75,.12);border:1px solid rgba(229,90,75,.4);color:#ffb4aa;font-size:.88rem}
 .nsh .btn.full{width:100%;margin-top:18px}
 .nsh .btn[disabled]{opacity:.6;cursor:wait}
+.nsh .sms-opt-in{margin:14px 0}
+.nsh .sms-opt-in label{display:flex;align-items:flex-start;gap:10px;cursor:pointer}
+.nsh .sms-opt-in input{width:20px;height:20px;min-height:0;margin:1px 0 0;padding:0;flex:none;accent-color:var(--cyan)}
+.nsh .sms-opt-in small{display:block;margin-left:30px}
 .nsh .priv{margin-top:14px;text-align:center;font-size:.78rem;color:var(--faint)}
 .nsh .priv a{text-decoration:underline}
 .nsh .linkbtn{background:none;border:0;padding:0;font:inherit;font-size:.87rem;color:var(--dim);cursor:pointer;text-align:left}

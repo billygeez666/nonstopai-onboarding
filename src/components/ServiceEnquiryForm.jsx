@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { normaliseWebsiteSmsMobile, WEBSITE_SMS_CONSENT_VERSION, WEBSITE_SMS_CONSENT_WORDING } from '../lib/websiteSmsConsent.js'
 import { CONTACT } from '../config/contact.js'
 import { getAttribution, newEventId, trackLead } from '../lib/metaPixel.js'
 
 // Posts to the Netlify Form "service-enquiry" (registered statically in /forms/index.html).
 // Same fields as the Phase 1 pages, so the existing n8n notifier handles it unchanged.
-// Does NOT touch /api/demo-request, Supabase or the signup/Stripe flow.
+// The verified Netlify event handles CRM consent after the enquiry is saved; signup/Stripe is unchanged.
 const SERVICES = ['Website Machine', 'AI Receptionist', 'Product Video Ads', 'Business Automation', 'Not sure']
 const PACKAGES = {
   'Website Machine': ['One-page website', 'Website with booking or enquiry system', 'Larger or custom website', 'Not sure yet'],
@@ -38,6 +39,7 @@ export default function ServiceEnquiryForm() {
   const [status, setStatus] = useState('idle')
   const [error, setError] = useState('')
   const formRef = useRef(null)
+  const smsOptInRef = useRef(null)
 
   useEffect(() => {
     const on = (e) => {
@@ -62,6 +64,20 @@ export default function ServiceEnquiryForm() {
     const email = String(fd.get('email') || '').trim()
     if (!name || !biz) return setError('Please add your name and business name.')
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setError('Please enter a valid email address.')
+
+    if (fd.get('sms_opt_in') === WEBSITE_SMS_CONSENT_VERSION && service === 'Website Machine') {
+      const mobile = normaliseWebsiteSmsMobile(fd.get('phone'))
+      if (!mobile) {
+        return setError('Enter your UK mobile number for texts, or untick the optional SMS box.')
+      }
+      if (!globalThis.crypto?.randomUUID) return setError('This browser cannot save the SMS choice. Untick it to send your enquiry without texts.')
+      if (smsOptInRef.current?.mobile !== mobile) smsOptInRef.current = { mobile, id: crypto.randomUUID() }
+      fd.set('sms_opt_in_ref', smsOptInRef.current.id)
+    } else {
+      fd.delete('sms_opt_in')
+      fd.delete('sms_opt_in_ref')
+      smsOptInRef.current = null
+    }
 
     let attr = {}
     try { attr = JSON.parse(getAttribution() || '{}') || {} } catch { attr = {} }
@@ -121,11 +137,20 @@ export default function ServiceEnquiryForm() {
         <label htmlFor="h-msg">Tell us a little about it <small>(optional)</small></label>
         <textarea id="h-msg" name="message" />
       </div>
+      {service === 'Website Machine' && (
+        <div className="sms-opt-in">
+          <label htmlFor="h-sms-opt-in">
+            <input id="h-sms-opt-in" name="sms_opt_in" type="checkbox" value={WEBSITE_SMS_CONSENT_VERSION} aria-describedby="h-sms-opt-in-note" />
+            <span>{WEBSITE_SMS_CONSENT_WORDING}</span>
+          </label>
+          <small id="h-sms-opt-in-note">Optional. Use a UK mobile you control. Reply STOP to opt out.</small>
+        </div>
+      )}
       {error && <p className="ferr" role="alert">{error}</p>}
       <button className="btn btn-primary full" type="submit" disabled={status === 'sending'}>
         {status === 'sending' ? 'Sending…' : 'Send enquiry'}
       </button>
-      <p className="priv">No payment is taken. We use your details only to reply to this enquiry. See our <a href="/privacy/">privacy policy</a>.</p>
+      <p className="priv">No payment is taken. We use your details to reply to this enquiry and send offer texts only if you opt in. See our <a href="/privacy/">privacy policy</a>.</p>
     </form>
   )
 }
